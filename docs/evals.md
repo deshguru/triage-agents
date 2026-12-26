@@ -55,6 +55,12 @@ uv run python -m evals.run_experiment --model openai:<model>    # another model
 The agent isn't deterministic, which is why each case runs three times. A case that passes only
 sometimes shows where the prompt needs work.
 
+**Baseline** (2026-12-26, `claude-sonnet-5-5`, 3 repetitions): 36 of 36 runs passed every assertion,
+with no errors. Experiment `scenarios-claude-sonnet-5-5-a06d7ad1`.
+
+The end-to-end tests, which cover the same 12 cases, also passed once each on `openai:gpt-6.1-terra`.
+The full dataset hasn't been run on an OpenAI model yet.
+
 ## Planting a defect
 
 A [prompt variant](../evals/variants.py) removes one rule at run time, to show that the evals notice.
@@ -64,8 +70,12 @@ This one drops the rule that an internal submitter follows the item:
 uv run python -m evals.run_experiment --variant no-internal-submitter-rule --cases s5 e2
 ```
 
-s5 should fail `submitter_follows` and `followers_exactly`. e2 should pass, because its submitter isn't
-in the tracker anyway.
+**Result** (2026-12-26, 3 repetitions): s5 failed `submitter_follows` and `followers_exactly` in all 3
+runs, because the submitter was missing from the followers. Every other assertion passed. e2 passed 3
+of 3, because its submitter isn't in the tracker anyway. Experiment
+`scenarios-claude-sonnet-5-5-no-internal-submitter-rule-82aa4bff`.
+
+To see the difference, compare it with the baseline in LangSmith.
 
 ## Replay
 
@@ -80,3 +90,6 @@ uv run python -m evals.run_experiment --dataset replay
 
 If the agent makes a call that isn't in the recording, the tool returns an error, and the snapshot
 lists the call under `replay_gaps`.
+
+**Result** (2026-12-26): s1, s3 and s5, recorded from the baseline and run 3 times each, passed 9 of 9
+with no gaps. Experiment `replay-claude-sonnet-5-5-68da79be`.
