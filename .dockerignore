@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.superpowers/
+.claude/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.langgraph_api/
+var/
+tests/
+evals/
+docs/
+deploy/.env.deploy
