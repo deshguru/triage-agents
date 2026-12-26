@@ -21,7 +21,7 @@ def commit(sha, email, days_ago, files):
 
 
 @pytest.fixture
-def gh(tmp_path):
+def git(tmp_path):
     db = tmp_path / "git_host.db"
     init_git_db(db)
     write_commits(
@@ -35,23 +35,23 @@ def gh(tmp_path):
     return MockGitHostClient(db)
 
 
-def test_commits_touching_file_and_dir(gh):
-    assert [c.sha for c in gh.commits_touching(F)] == ["a1"]
-    assert sorted(c.sha for c in gh.commits_touching("product/dir")) == ["a1", "a2"]
-    bulk = gh.commits_touching("product/other")
+def test_commits_touching_file_and_dir(git):
+    assert [c.sha for c in git.commits_touching(F)] == ["a1"]
+    assert sorted(c.sha for c in git.commits_touching("product/dir")) == ["a1", "a2"]
+    bulk = git.commits_touching("product/other")
     assert len(bulk) == 1 and len(bulk[0].files) == 30
     assert bulk[0].authored_at.tzinfo is not None
 
 
-def test_dir_query_does_not_match_prefix_siblings(gh):
-    write_commits(gh.db_path, [commit("c1", "c@x", 2, ["product/dir-two/x.md"])])
-    assert "c1" not in {c.sha for c in gh.commits_touching("product/dir")}
+def test_dir_query_does_not_match_prefix_siblings(git):
+    write_commits(git.db_path, [commit("c1", "c@x", 2, ["product/dir-two/x.md"])])
+    assert "c1" not in {c.sha for c in git.commits_touching("product/dir")}
 
 
-def test_last_commit_at_case_insensitive(gh):
-    assert gh.last_commit_at("A@X") == NOW - timedelta(days=5)
-    assert gh.last_commit_at("b@x") == NOW - timedelta(days=1)
+def test_last_commit_at_case_insensitive(git):
+    assert git.last_commit_at("A@X") == NOW - timedelta(days=5)
+    assert git.last_commit_at("b@x") == NOW - timedelta(days=1)
 
 
-def test_last_commit_at_unknown(gh):
-    assert gh.last_commit_at("nobody@x") is None
+def test_last_commit_at_unknown(git):
+    assert git.last_commit_at("nobody@x") is None

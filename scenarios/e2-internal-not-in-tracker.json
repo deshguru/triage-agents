@@ -1,0 +1,6 @@
+{
+  "page_url": "https://docs.acme.example/analytics/reports/schedule-reports",
+  "rating": "down",
+  "comment": "Step 6 doesn't say whether the limit per recipient group counts towards the overall recipient limit or is applied separately.",
+  "submitter_email": "lena.hoffmann@acme.example"
+}

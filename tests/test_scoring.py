@@ -4,9 +4,9 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from docs_triage.scoring import rank_owners
 
 from docs_triage.clients.git_host import Commit
+from docs_triage.scoring import rank_owners
 
 NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
 F = "p/dir/page.md"

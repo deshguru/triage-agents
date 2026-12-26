@@ -1,0 +1,6 @@
+{
+  "page_url": "https://docs.acme.example/data-platform/datasets/configure-dataset-refresh",
+  "rating": "down",
+  "comment": "The 'Combining options' section says the dataset refreshes when either the interval or the condition says so, but in 2026.1 the condition only seems to be checked after the interval has expired. Which is it?",
+  "submitter_email": "l.ferreira@eastbrook-insurance.example"
+}

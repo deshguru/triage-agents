@@ -1,0 +1,6 @@
+{
+  "page_url": "https://docs.acme.example/billing/invoices/enable-invoice-overrides",
+  "rating": "down",
+  "comment": "The Allow overrides toggle described in step 3 is greyed out in 2026.1 even though I have the Billing Administrator role. Looks like a bug?",
+  "submitter_email": "julia.weber@acme.example"
+}

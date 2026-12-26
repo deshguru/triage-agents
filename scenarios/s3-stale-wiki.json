@@ -1,0 +1,6 @@
+{
+  "page_url": "https://docs.acme.example/messaging/conversations/configure-wrap-up-time",
+  "rating": "down",
+  "comment": "The page says the wrap-up time limit is in seconds, but in 2026.1 the field is in minutes. We set 120 and our support agents sat in wrap-up for two hours.",
+  "submitter_email": "support-ops@brightwater-telco.example"
+}
