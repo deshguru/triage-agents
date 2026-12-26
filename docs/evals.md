@@ -49,17 +49,23 @@ at 3 repetitions is 36 agent runs and 18 judge calls.
 uv run python -m evals.sync_dataset                             # create or update the dataset
 uv run python -m evals.run_experiment                           # every case, 3 times
 uv run python -m evals.run_experiment --cases s5 e2 --reps 1    # a quick subset
-uv run python -m evals.run_experiment --model openai:<model>    # another model
+uv run python -m evals.run_experiment --model anthropic:<model> # another model
 ```
 
 The agent isn't deterministic, which is why each case runs three times. A case that passes only
 sometimes shows where the prompt needs work.
 
-**Baseline** (2026-12-26, `claude-sonnet-5-5`, 3 repetitions): 36 of 36 runs passed every assertion,
-with no errors. Experiment `scenarios-claude-sonnet-5-5-a06d7ad1`.
+**Baseline** (2026-12-26, `gpt-6.1-terra`, the default model, 3 repetitions): 35 of 36 runs passed
+every assertion, with no errors. Experiment `scenarios-gpt-6.1-terra-f48cbab9`.
 
-The end-to-end tests, which cover the same 12 cases, also passed once each on `openai:gpt-6.1-terra`.
-The full dataset hasn't been run on an OpenAI model yet.
+The miss was `page_specific_fix` on s5, where the reader may have found a bug. The judge found that
+note too vague, because it left a placeholder for the cause that engineering has to confirm. An
+earlier version of the prompt failed this check in all 3 runs
+(`scenarios-gpt-6.1-terra-e48826f3`), with fixes such as "verify the prerequisites". The prompt now
+asks for a conditional fix with draft wording. s5 is still the case to watch.
+
+On `claude-sonnet-5-5`, the earlier prompt passed 36 of 36 (`scenarios-claude-sonnet-5-5-a06d7ad1`),
+and s5 passed 3 of 3 with the current one. The full dataset hasn't been rerun on Claude since.
 
 ## Planting a defect
 
@@ -73,7 +79,7 @@ uv run python -m evals.run_experiment --variant no-internal-submitter-rule --cas
 **Result** (2026-12-26, 3 repetitions): s5 failed `submitter_follows` and `followers_exactly` in all 3
 runs, because the submitter was missing from the followers. Every other assertion passed. e2 passed 3
 of 3, because its submitter isn't in the tracker anyway. Experiment
-`scenarios-claude-sonnet-5-5-no-internal-submitter-rule-82aa4bff`.
+`scenarios-gpt-6.1-terra-no-internal-submitter-rule-d277e694`.
 
 To see the difference, compare it with the baseline in LangSmith.
 
@@ -92,4 +98,4 @@ If the agent makes a call that isn't in the recording, the tool returns an error
 lists the call under `replay_gaps`.
 
 **Result** (2026-12-26): s1, s3 and s5, recorded from the baseline and run 3 times each, passed 9 of 9
-with no gaps. Experiment `replay-claude-sonnet-5-5-68da79be`.
+with no gaps. Experiment `replay-gpt-6.1-terra-105d06a7`.
