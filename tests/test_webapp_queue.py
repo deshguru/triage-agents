@@ -91,7 +91,10 @@ def test_analysis_only_changes_nothing(settings):
 
 
 def test_item_page_links_to_the_last_trace(client, monkeypatch):
-    monkeypatch.setattr(runner, "_trace_url", lambda run_id: "https://smith.example/run/1")
+    async def trace_url(run_id):
+        return "https://smith.example/run/1"
+
+    monkeypatch.setattr(runner, "_trace_url", trace_url)
     assert "smith.example" not in client.get("/queue/FB-24803").text
     client.get("/api/items/FB-24803/run?mode=analysis")
     assert 'href="https://smith.example/run/1"' in client.get("/queue/FB-24803").text

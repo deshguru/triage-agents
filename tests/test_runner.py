@@ -144,19 +144,27 @@ def test_trace_url_when_tracing(settings, monkeypatch):
     agent = RecordingAgent()
     seen = []
 
-    class FakeClient:
-        def read_run(self, run_id):
-            seen.append(run_id)
+    class FakeRuns:
+        async def retrieve(self, run_id, *, project_id, selects):
+            seen.append((run_id, project_id, selects))
             if len(seen) == 1:
                 raise LookupError("not ingested yet")
-            return SimpleNamespace(url="https://smith.example/run")
+            return SimpleNamespace(app_path="/o/1/projects/p/2/r/3?start_time=4")
+
+    class FakeClient:
+        runs = FakeRuns()
+
+        def read_project(self, *, project_name):
+            assert project_name == "my-project"
+            return SimpleNamespace(id="P-1", url="https://eu.smith.example/o/1/projects/p/2")
 
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setattr(runner, "get_tracer_project", lambda: "my-project")
     monkeypatch.setattr(runner, "Client", FakeClient)
     monkeypatch.setattr(runner, "TRACE_RETRY_SECONDS", 0)
     (reply,) = collect(agent, "FB-1", settings)
-    assert reply.data["trace_url"] == "https://smith.example/run"
-    assert seen == [agent.config["run_id"]] * 2
+    assert reply.data["trace_url"] == "https://eu.smith.example/o/1/projects/p/2/r/3?start_time=4"
+    assert seen == [(str(agent.config["run_id"]), "P-1", ["APP_PATH"])] * 2
 
 
 def test_trace_url_is_none_when_langsmith_fails(settings, monkeypatch):

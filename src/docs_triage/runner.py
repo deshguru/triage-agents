@@ -15,11 +15,13 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urljoin
 from uuid import UUID
 
 from langchain_core.messages import AIMessage
 from langchain_core.tracers.langchain import wait_for_all_tracers
 from langsmith import Client, uuid7
+from langsmith.utils import get_tracer_project
 
 from docs_triage.config import Settings
 from docs_triage.trigger import analysis_message, trigger_message
@@ -79,7 +81,7 @@ async def stream_run(
             yield RunEvent("error", {"message": str(e) or error})
         else:
             outcome = "ok"
-            trace_url = await asyncio.to_thread(_trace_url, run_id)
+            trace_url = await _trace_url(run_id)
             yield RunEvent("reply", {"text": reply, "trace_url": trace_url})
     finally:
         _log_run(item_id, mode, outcome, error, time.monotonic() - started, run_id)
@@ -94,20 +96,24 @@ def _ai_messages(update: dict) -> list[AIMessage]:
     ]
 
 
-def _trace_url(run_id: UUID) -> str | None:
+async def _trace_url(run_id: UUID) -> str | None:
     """The run's page in LangSmith, or None. A missing link must never fail a finished run."""
     if os.environ.get("LANGSMITH_TRACING", "").lower() != "true":
         return None
     try:
-        wait_for_all_tracers()
+        await asyncio.to_thread(wait_for_all_tracers)
         client = Client()
+        project = await asyncio.to_thread(client.read_project, project_name=get_tracer_project())
     except Exception:  # noqa: BLE001
         return None
     for attempt in range(TRACE_ATTEMPTS):
         if attempt:
-            time.sleep(TRACE_RETRY_SECONDS)
+            await asyncio.sleep(TRACE_RETRY_SECONDS)
         try:
-            return client.read_run(run_id).url
+            run = await client.runs.retrieve(
+                str(run_id), project_id=str(project.id), selects=["APP_PATH"]
+            )
+            return urljoin(project.url, run.app_path)
         except Exception:  # noqa: BLE001, S112 - most likely not there yet
             continue
     return None
