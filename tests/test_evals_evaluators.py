@@ -1,11 +1,11 @@
 """The assertions evaluator: code checks plus a judge, one score per assertion. Fake judge, no LLM."""
 
 import pytest
-from evals.evaluators import make_assertions_evaluator
-from evals.judges import JUDGE_QUESTIONS, build_judge_prompt, make_judge
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
+from evals.evaluators import make_assertions_evaluator
+from evals.judges import JUDGE_QUESTIONS, build_judge_prompt, make_judge
 from test_evals_checks import snap
 
 

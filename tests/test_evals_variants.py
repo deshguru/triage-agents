@@ -1,7 +1,7 @@
 import pytest
-from evals.variants import apply_variant
 
 from docs_triage.prompts import load_system_prompt
+from evals.variants import apply_variant
 
 
 def test_none_returns_prompt_unchanged():

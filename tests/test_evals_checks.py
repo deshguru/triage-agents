@@ -1,6 +1,7 @@
 """Code checks grade the post-run snapshot. No LLM, no LangSmith."""
 
 import pytest
+
 from evals.checks import CODE_CHECKS
 
 TEMPLATE = (

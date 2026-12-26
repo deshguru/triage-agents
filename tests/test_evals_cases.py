@@ -2,13 +2,12 @@
 
 import json
 
-from evals.cases import CASES, DATASET_NAME, REPLAY_DATASET_NAME, example_id
-from evals.checks import CODE_CHECKS
-from evals.judges import JUDGE_QUESTIONS
-
 from docs_triage.seed import people as p
 from docs_triage.seed.build import build_all
 from docs_triage.tools import build_tools
+from evals.cases import CASES, DATASET_NAME, REPLAY_DATASET_NAME, example_id
+from evals.checks import CODE_CHECKS
+from evals.judges import JUDGE_QUESTIONS
 
 BY_ID = {c.id: c for c in CASES}
 
