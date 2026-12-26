@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-DEFAULT_MODEL = "anthropic:claude-sonnet-5-5"
+DEFAULT_MODEL = "openai:gpt-6.1-terra"
 
 
 @dataclass(frozen=True)

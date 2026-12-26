@@ -5,7 +5,7 @@ from docs_triage.config import DEFAULT_MODEL, REPO_ROOT, load_settings
 
 def test_defaults():
     s = load_settings({})
-    assert s.model == DEFAULT_MODEL == "anthropic:claude-sonnet-5-5"
+    assert s.model == DEFAULT_MODEL == "openai:gpt-6.1-terra"
     assert s.agent_user_id == "USR-1000"
     assert s.data_dir == REPO_ROOT / "data" and s.db_dir == REPO_ROOT / "var"
     assert s.max_runs_per_hour == 30

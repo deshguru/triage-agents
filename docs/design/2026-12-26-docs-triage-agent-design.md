@@ -100,7 +100,7 @@ is the agent's job.
 - Python ≥ 3.11 with **uv**. Latest releases of `langchain`, `langgraph`, `langchain-anthropic`,
   `langchain-openai`, `langsmith`, `fastapi`.
 - Model from a `MODEL` env var holding a LangChain `provider:model` string. Default
-  `anthropic:claude-sonnet-5-5`; an `openai:...` value must also work.
+  `openai:gpt-6.1-terra`; an `anthropic:...` value must also work.
 - Standard env var names: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `LANGSMITH_API_KEY`,
   `LANGSMITH_TRACING`, `LANGSMITH_PROJECT`. `.env.example` with placeholders only.
 - LangSmith on the free Developer plan, for tracing and evals only. Not used for hosting.

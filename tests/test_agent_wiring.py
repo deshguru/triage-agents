@@ -82,7 +82,7 @@ def test_agent_module_imports_without_keys():
 
 
 def test_langgraph_json_points_at_the_graph(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")  # building the model needs some key
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")  # building the model needs some key
     config = json.loads((REPO_ROOT / "langgraph.json").read_text())
     assert config["graphs"] == {"docs_triage": "./src/docs_triage/graph.py:docs_triage"}
     assert config["env"] == ".env"
