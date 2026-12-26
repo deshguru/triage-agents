@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Triage queue | Acme Docs{% endblock %}
+{% block main %}
+<div class="title-row">
+  <h1>Triage queue</h1>
+  <button id="reset" type="button" class="secondary">Reset demo</button>
+</div>
+<section id="run" class="card run" aria-live="polite" hidden></section>
+<div class="card">
+  <table>
+    <thead><tr><th>Item</th><th>Title</th><th>Status</th><th>Assignee</th><th>Created</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td><a href="/queue/{{ item.id }}">{{ item.id }}</a></td>
+        <td>{{ item.title }}</td>
+        <td><span class="status status-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span></td>
+        <td>{{ item.assignee or "" }}</td>
+        <td>{{ item.created_at[:16] | replace("T", " ") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

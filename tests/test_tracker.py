@@ -172,3 +172,16 @@ def test_list_items_same_second_orders_by_number(client):
         for _ in range(3)
     ]
     assert [i["id"] for i in client.list_items()][:3] == ids[::-1]
+
+
+def test_get_history_names_people(client):
+    client.reassign("FB-100", W, AGENT)
+    client.add_followers("FB-100", [M], W)
+    history = client.get_history("fb-100")
+    assert [(h["actor"], h["field"], h["old_value"], h["new_value"]) for h in history] == [
+        ("Docs Triage Agent", "assignee", None, "Wanda Writer"),
+        ("Docs Triage Agent", "status", "New", "Assigned"),
+        ("Wanda Writer", "follower", None, "Max Manager"),
+    ]
+    assert all(h["changed_at"] for h in history)
+    assert client.get_history("FB-999") == []

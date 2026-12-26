@@ -33,7 +33,8 @@ function show(kind, data, itemId) {
     line(data.text, "reply");
     if (data.trace_url) link(data.trace_url, "Open the trace");
   }
-  if (kind !== "tool") link(`/queue/${itemId}`, `Open ${itemId}`);
+  const itemPage = `/queue/${itemId}`;
+  if (kind !== "tool" && location.pathname !== itemPage) link(itemPage, `Open ${itemId}`);
 }
 
 async function run(itemId, mode) {
@@ -73,6 +74,23 @@ async function guarded(button, action) {
   } finally {
     button.disabled = false;
   }
+}
+
+const recheck = document.getElementById("recheck");
+if (recheck) {
+  recheck.addEventListener("click", () => {
+    guarded(recheck, () => run(recheck.dataset.itemId, "analysis"));
+  });
+}
+
+const reset = document.getElementById("reset");
+if (reset) {
+  reset.addEventListener("click", () => {
+    guarded(reset, async () => {
+      await check(await fetch("/api/reset", { method: "POST" }));
+      location.reload();
+    });
+  });
 }
 
 const form = document.getElementById("feedback");

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ item.id }} | Triage queue{% endblock %}
+{% block main %}
+<p><a href="/queue">Triage queue</a></p>
+<h1>{{ item.id }}: {{ item.title }}</h1>
+<div class="with-side">
+  <div class="stack">
+    <section class="card">
+      <h2>Reader feedback</h2>
+      <p class="muted">
+        {{ "👍" if item.rating == "up" else "👎" }} from {{ item.submitter_email }} on
+        <a href="{{ docs_path }}">{{ item.page_url }}</a>
+      </p>
+      <blockquote>{{ item.comment or "(no comment)" }}</blockquote>
+    </section>
+    {% for note in notes %}
+    <section class="card note">
+      <h2>{{ note.author }} <span class="muted">{{ note.created_at[:16] | replace("T", " ") }}</span></h2>
+      {{ note.html | safe }}
+    </section>
+    {% endfor %}
+    <section class="card">
+      <h2>History</h2>
+      <ol class="history">
+        {% for change in history %}
+        <li>
+          <span class="muted">{{ change.changed_at[:16] | replace("T", " ") }}</span>
+          {{ change.actor }}
+          {% if change.field == "comment" %}added a note
+          {% elif change.field == "follower" %}added <strong>{{ change.new_value }}</strong> as a follower
+          {% else %}set {{ change.field }} to <strong>{{ change.new_value }}</strong>{% endif %}
+        </li>
+        {% else %}
+        <li class="muted">Nothing yet</li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <dl>
+        <dt>Status</dt>
+        <dd><span class="status status-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span></dd>
+        {% if item.resolution %}<dt>Resolution</dt><dd>{{ item.resolution }}</dd>{% endif %}
+        <dt>Assignee</dt>
+        <dd>{{ item.assignee.display_name if item.assignee else "Nobody" }}</dd>
+        <dt>Followers</dt>
+        <dd>{{ item.followers | map(attribute="display_name") | join(", ") or "Nobody" }}</dd>
+        {% if trace_url %}<dt>Last run</dt><dd><a href="{{ trace_url }}">Open the trace</a></dd>{% endif %}
+      </dl>
+      <button id="recheck" type="button" data-item-id="{{ item.id }}">Re-check owner (analysis only)</button>
+    </section>
+    <section id="run" class="card run" aria-live="polite" hidden></section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Not found | Acme Docs{% endblock %}
+{% block main %}
+<h1>We can't find that {{ what }}</h1>
+<p>The link may be old. The demo's data is rebuilt whenever the app restarts.</p>
+<p><a href="{{ back_url }}">{{ back_text }}</a></p>
+{% endblock %}

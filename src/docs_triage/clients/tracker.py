@@ -103,6 +103,10 @@ class Tracker(Protocol):
         """The backlog, newest first. Real: GET /rest/api/items?project=DOCS&sort=-created"""
         ...
 
+    def get_history(self, item_id: str) -> list[dict]:
+        """Every change to an item, oldest first. Real: GET /rest/api/items/{id}/history"""
+        ...
+
     def get_user(self, user_id: str) -> dict | None:
         """Real: GET /rest/api/users/{id}"""
         ...
@@ -211,6 +215,25 @@ class MockTrackerClient:
                 " ORDER BY i.created_at DESC, CAST(substr(i.id, 4) AS INTEGER) DESC"
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def get_history(self, item_id: str) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT h.*, u.display_name AS actor FROM item_history h"
+                " JOIN users u ON u.id=h.actor_id WHERE h.item_id=? ORDER BY h.id",
+                (normalize_item_id(item_id),),
+            ).fetchall()
+            names = {r["id"]: r["display_name"] for r in conn.execute("SELECT * FROM users")}
+        return [
+            {
+                "actor": r["actor"],
+                "field": r["field"].removesuffix("_id"),
+                "old_value": names.get(r["old_value"], r["old_value"]),
+                "new_value": names.get(r["new_value"], r["new_value"]),
+                "changed_at": r["changed_at"],
+            }
+            for r in rows
+        ]
 
     # --- writes --------------------------------------------------------------------------
 

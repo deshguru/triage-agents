@@ -80,3 +80,18 @@ button.secondary { background: var(--card); color: var(--accent); font-size: 0.8
 .run .reply { white-space: pre-wrap; padding: 0.7rem; background: var(--accent-soft); border-radius: 6px; }
 .run .error { color: var(--bad); }
 @media (max-width: 56rem) { .with-side { grid-template-columns: 1fr; } }
+.title-row { display: flex; align-items: center; justify-content: space-between; }
+.stack { display: grid; gap: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.with-side aside, .run { min-width: 0; overflow-wrap: anywhere; }
+section.run { margin-bottom: 1rem; }
+blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--accent); white-space: pre-wrap; }
+.note h2 .muted { font-weight: 400; font-size: 0.85rem; }
+.history { margin: 0; padding-left: 1.2rem; }
+dl { margin: 0 0 1rem; }
+dt { color: var(--muted); font-size: 0.85rem; }
+dd { margin: 0 0 0.6rem; }
+.status { font-size: 0.85rem; }
+td .status, dd .status { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--accent-soft); white-space: nowrap; }
+.status.status-new { background: #fdf0d5; }
+.status.status-closed { background: var(--line); }
+.note p { margin: 0.4rem 0; }

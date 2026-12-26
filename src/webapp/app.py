@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing, asynccontextmanager
 from pathlib import Path
@@ -36,6 +37,13 @@ SCENARIOS_DIR = REPO_ROOT / "scenarios"
 
 # html=False shows any HTML in the source as text. Reader comments go through here too.
 markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
+# Notes are written line by line, so a single line break counts.
+note_markdown = MarkdownIt("commonmark", {"html": False, "breaks": True})
+
+
+def render_note(body: str) -> str:
+    """A note as HTML. A new section ends a list, which plain Markdown needs a blank line for."""
+    return note_markdown.render(re.sub(r"\n(?=\*\*|@)", "\n\n", body))
 
 
 class Feedback(BaseModel):
@@ -100,7 +108,9 @@ def _pages_by_product(root: Path) -> list[dict]:
 def _presets(page_url: str) -> list[dict]:
     """The scenarios about this page, as one-click fillers for the feedback widget."""
     presets = []
-    for file in sorted(SCENARIOS_DIR.glob("*.json")):
+    # Main scenarios (s1, s2, ...) before the edge cases (e1, ...).
+    files = SCENARIOS_DIR.glob("*.json")
+    for file in sorted(files, key=lambda f: (f.stem[0] != "s", f.stem)):
         scenario = json.loads(file.read_text(encoding="utf-8"))
         if scenario["page_url"] == page_url:
             case, label = file.stem.split("-", 1)
@@ -126,12 +136,21 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
     agent = LazyAgent(agent_factory or (lambda: build_agent(settings)))
     limiter = RunLimiter(settings.max_runs_per_hour)
     run_lock = asyncio.Lock()
+    trace_urls: dict[str, str] = {}  # item id -> trace of its last run
 
     def find_item(item_id: str) -> dict | None:
         try:
             return tracker.get_feedback_item(item_id)
         except ValueError:
             return None
+
+    def refuse_if_running() -> None:
+        if run_lock.locked():
+            raise HTTPException(409, "another run is in progress")
+
+    def not_found(request: Request, what: str, back_url: str, back_text: str) -> HTMLResponse:
+        context = {"what": what, "back_url": back_url, "back_text": back_text}
+        return templates.TemplateResponse(request, "not_found.html", context, status_code=404)
 
     # --- docs site -------------------------------------------------------------------------
 
@@ -148,7 +167,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
         except ValueError:
             page = None
         if page is None:
-            raise HTTPException(404, "page not found")
+            return not_found(request, "page", "/", "Back to the documentation")
         context = {
             "title": page.splitlines()[0].removeprefix("# "),
             "content": markdown.render(page),
@@ -156,6 +175,26 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
             "presets": _presets(page_url),
         }
         return templates.TemplateResponse(request, "doc_page.html", context)
+
+    # --- triage queue ----------------------------------------------------------------------
+
+    @app.get("/queue", response_class=HTMLResponse)
+    def queue(request: Request):
+        return templates.TemplateResponse(request, "queue.html", {"items": tracker.list_items()})
+
+    @app.get("/queue/{item_id}", response_class=HTMLResponse)
+    def item_page(request: Request, item_id: str):
+        item = find_item(item_id)
+        if item is None:
+            return not_found(request, "item", "/queue", "Back to the triage queue")
+        context = {
+            "item": item,
+            "docs_path": item["page_url"].replace(f"https://{DOCS_HOST}/", "/docs/", 1),
+            "notes": [{**c, "html": render_note(c["body"])} for c in item["comments"]],
+            "history": tracker.get_history(item["id"]),
+            "trace_url": trace_urls.get(item["id"]),
+        }
+        return templates.TemplateResponse(request, "item.html", context)
 
     # --- API -------------------------------------------------------------------------------
 
@@ -174,8 +213,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
         item = find_item(item_id)
         if item is None:
             raise HTTPException(404, f"no such item: {item_id}")
-        if run_lock.locked():
-            raise HTTPException(409, "another run is in progress")
+        refuse_if_running()
         if not limiter.try_acquire():
             raise HTTPException(429, f"run limit reached ({limiter.max_per_hour} per hour)")
         await run_lock.acquire()  # free, so this doesn't wait
@@ -183,9 +221,20 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
         async def events() -> AsyncIterator[str]:
             async with aclosing(stream_run(agent, item["id"], mode, settings)) as run:
                 async for event in run:
+                    if event.data.get("trace_url"):
+                        trace_urls[item["id"]] = event.data["trace_url"]
                     yield f"event: {event.kind}\ndata: {json.dumps(event.data)}\n\n"
 
         return LockedStream(events(), run_lock)
+
+    @app.post("/api/reset")
+    async def reset() -> dict:
+        """Rebuild the mock data. Refused during a run, which would lose its item."""
+        refuse_if_running()
+        async with run_lock:
+            await asyncio.to_thread(build_all, settings)
+            trace_urls.clear()
+        return {"status": "reset"}
 
     @app.get("/healthz")
     def health() -> dict:
