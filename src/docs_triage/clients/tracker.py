@@ -279,7 +279,7 @@ class MockTrackerClient:
 
     def add_followers(self, item_id: str, user_ids: list[str], actor_id: str) -> list[str]:
         with self._conn() as conn:
-            item = self._item(conn, item_id)
+            item = self._open_item(conn, item_id, "followed")
             users = [self._user(conn, uid) for uid in user_ids]  # validate all first
             existing = {
                 r[0]
@@ -306,7 +306,7 @@ class MockTrackerClient:
         self, item_id: str, author_id: str, body: str, mention_user_ids: list[str]
     ) -> int:
         with self._conn() as conn:
-            item = self._item(conn, item_id)
+            item = self._open_item(conn, item_id, "commented on")
             author = self._user(conn, author_id)
             mentioned = list(dict.fromkeys(self._user(conn, uid)["id"] for uid in mention_user_ids))
             now = _now()
@@ -333,6 +333,55 @@ class MockTrackerClient:
             )
             self._log(conn, item["id"], actor_id, "status", item["status"], "Closed", now)
             self._log(conn, item["id"], actor_id, "resolution", item["resolution"], resolution, now)
+
+    # --- undo (mock only) ----------------------------------------------------------------
+
+    def checkpoint(self, item_id: str) -> dict:
+        """The item's state now, for ``restore``. A real tracker has no such call: there, a retry
+        would have to pick up a half-finished item instead."""
+        with self._conn() as conn:
+            item = self._item(conn, item_id)
+            key = (item["id"],)
+            return {
+                "item": dict(item),
+                "followers": [
+                    r[0]
+                    for r in conn.execute("SELECT user_id FROM item_followers WHERE item_id=?", key)
+                ],
+                "last_comment": conn.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM item_comments WHERE item_id=?", key
+                ).fetchone()[0],
+                "last_change": conn.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM item_history WHERE item_id=?", key
+                ).fetchone()[0],
+            }
+
+    def restore(self, checkpoint: dict) -> None:
+        """Undo everything that happened to the item since the checkpoint."""
+        item = checkpoint["item"]
+        keep = checkpoint["followers"]
+        new_comments = (item["id"], checkpoint["last_comment"])
+        with self._conn() as conn:
+            conn.execute(
+                "UPDATE feedback_items SET status=:status, assignee_id=:assignee_id,"
+                " resolution=:resolution, updated_at=:updated_at WHERE id=:id",
+                item,
+            )
+            conn.execute(
+                "DELETE FROM comment_mentions WHERE comment_id IN"
+                " (SELECT id FROM item_comments WHERE item_id=? AND id>?)",
+                new_comments,
+            )
+            conn.execute("DELETE FROM item_comments WHERE item_id=? AND id>?", new_comments)
+            conn.execute(
+                "DELETE FROM item_history WHERE item_id=? AND id>?",
+                (item["id"], checkpoint["last_change"]),
+            )
+            conn.execute(
+                f"DELETE FROM item_followers WHERE item_id=?"
+                f" AND user_id NOT IN ({','.join('?' * len(keep))})",
+                (item["id"], *keep),
+            )
 
     # --- helpers -------------------------------------------------------------------------
 

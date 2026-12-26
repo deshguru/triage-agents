@@ -78,11 +78,16 @@ def test_unknown_docs_page_links_home(client):
 def test_analysis_only_changes_nothing(settings):
     model = scripted(
         ("get_feedback_item", {"item_id": "FB-24796"}),
-        ("rank_doc_owners", {"page_url": FEEDBACK["page_url"]}),
+        ("reassign_item", {"item_id": "FB-24796", "assignee_user_id": p.HANNAH}),  # must not work
+        ("post_comment", {"item_id": "FB-24796", "body": "x", "mention_user_ids": []}),
         "Hannah Brooks should own it.",
     )
     tracker = MockTrackerClient(settings.tracker_db)
-    with TestClient(create_app(settings, lambda: build_agent(settings, model=model))) as client:
+    with TestClient(
+        create_app(
+            settings, lambda mode: build_agent(settings, model=model, read_only=mode == "analysis")
+        )
+    ) as client:
         before = tracker.get_feedback_item("FB-24796"), tracker.get_history("FB-24796")
         response = client.get("/api/items/FB-24796/run?mode=analysis")
         assert sse_events(response.text)[-1][1]["text"] == "Hannah Brooks should own it."
@@ -112,7 +117,10 @@ def test_reset_restores_the_seeded_backlog(client, settings):
 
 def test_reset_is_refused_during_a_run(settings):
     agent = BlockingAgent()
-    with TestClient(create_app(settings, lambda: agent)) as client, ThreadPoolExecutor(1) as pool:
+    with (
+        TestClient(create_app(settings, lambda mode: agent)) as client,
+        ThreadPoolExecutor(1) as pool,
+    ):
         client.post("/api/feedback", json=FEEDBACK)
         run = pool.submit(client.get, "/api/items/FB-24817/run")
         assert agent.started.wait(5)
@@ -130,3 +138,17 @@ def test_note_sections_are_not_swallowed_by_the_fix_list(client):
     fix_list = html.split("Suggested fix:")[1].split("</ul>")[0]
     assert "<li>" in fix_list and "Why you" not in fix_list
     assert "<strong>Why you:</strong>" in html and "<strong>Confidence:</strong>" in html
+
+
+def test_images_in_notes_are_not_loaded(client, settings):
+    """A note can quote a reader, and an image link would tell its host who opened the page."""
+    note = "![x](https://tracker.example/pixel.gif)"
+    MockTrackerClient(settings.tracker_db).post_comment("FB-24803", "USR-1000", note, [])
+    assert "<img" not in client.get("/queue/FB-24803").text
+
+
+def test_new_item_can_be_triaged_from_its_page(client):
+    """Its first run may have failed or been refused."""
+    client.post("/api/feedback", json=FEEDBACK)
+    assert 'id="triage"' in client.get("/queue/FB-24817").text
+    assert 'id="triage"' not in client.get("/queue/FB-24803").text  # already assigned

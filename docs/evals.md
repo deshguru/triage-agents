@@ -42,7 +42,9 @@ Every case also checks that the agent looks at the item's status first.
 
 ## Running them
 
-You need an LLM key and `LANGSMITH_API_KEY` in `.env`. Experiments cost LLM calls: the full dataset
+You need `LANGSMITH_API_KEY`, the key for the agent's model, and `ANTHROPIC_API_KEY` for the judge in
+`.env`. The judge uses `claude-sonnet-5-5`, so that the default agent model doesn't grade its own work.
+To use another judge, set `JUDGE_MODEL`, for example to `openai:gpt-6.1-terra`. Experiments cost LLM calls: the full dataset
 at 3 repetitions is 36 agent runs and 18 judge calls.
 
 ```bash

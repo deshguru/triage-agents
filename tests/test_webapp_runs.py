@@ -8,14 +8,16 @@ from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 
 from docs_triage.agent import build_agent
 from docs_triage.clients.tracker import MockTrackerClient
 from docs_triage.seed import people as p
-from fakes import scripted
+from docs_triage.seed.build import build_all
+from fakes import ScriptedModel, call, scripted
 from test_runner import FailingModel
 from test_webapp_site import FEEDBACK
-from webapp.app import LazyAgent, LockedStream, create_app
+from webapp.app import LazyAgent, LockedStream, create_app, run_events
 from webapp_helpers import BlockingAgent, ReplyAgent, sse_events
 
 NEW = "FB-24817"
@@ -28,7 +30,11 @@ def test_stream_shows_tools_then_the_reply(settings):
         ("reassign_item", {"item_id": NEW, "assignee_user_id": p.PRIYA}),
         "Assigned to Priya Raman.",
     )
-    with TestClient(create_app(settings, lambda: build_agent(settings, model=model))) as client:
+    with TestClient(
+        create_app(
+            settings, lambda mode: build_agent(settings, model=model, read_only=mode == "analysis")
+        )
+    ) as client:
         client.post("/api/feedback", json=FEEDBACK)
         response = client.get(RUN)
     assert response.status_code == 200
@@ -57,7 +63,10 @@ def test_unknown_mode_is_refused(settings):
 
 def test_second_run_is_refused_while_one_is_in_progress(settings):
     agent = BlockingAgent()
-    with TestClient(create_app(settings, lambda: agent)) as client, ThreadPoolExecutor(1) as pool:
+    with (
+        TestClient(create_app(settings, lambda mode: agent)) as client,
+        ThreadPoolExecutor(1) as pool,
+    ):
         first = pool.submit(client.get, "/api/items/FB-24809/run")
         assert agent.started.wait(5)
         second = client.get("/api/items/FB-24796/run")
@@ -70,7 +79,11 @@ def test_second_run_is_refused_while_one_is_in_progress(settings):
 
 def test_model_failure_is_an_error_event_and_the_item_stays_new(settings):
     model = FailingModel(messages=iter([]))
-    with TestClient(create_app(settings, lambda: build_agent(settings, model=model))) as client:
+    with TestClient(
+        create_app(
+            settings, lambda mode: build_agent(settings, model=model, read_only=mode == "analysis")
+        )
+    ) as client:
         client.post("/api/feedback", json=FEEDBACK)
         response = client.get(RUN)
         assert sse_events(response.text) == [
@@ -83,7 +96,7 @@ def test_model_failure_is_an_error_event_and_the_item_stays_new(settings):
 def test_agent_that_cannot_be_built_is_an_error_event(settings):
     """For example, a missing API key. The site itself keeps working."""
 
-    def factory():
+    def factory(mode):
         raise ValueError("ANTHROPIC_API_KEY is not set")
 
     with TestClient(create_app(settings, factory)) as client:
@@ -95,15 +108,15 @@ def test_agent_that_cannot_be_built_is_an_error_event(settings):
 def test_agent_is_built_once(settings):
     built = []
 
-    def factory():
-        built.append(1)
+    def factory(mode):
+        built.append(mode)
         return ReplyAgent()
 
     with TestClient(create_app(settings, factory)) as client:
         assert built == []
         client.get("/api/items/FB-24809/run")
         client.get("/api/items/FB-24809/run")
-    assert built == [1]
+    assert built == ["triage"]
 
 
 def test_run_limit(settings):
@@ -155,3 +168,55 @@ def test_lost_connection_stops_the_run_and_frees_the_lock(cleanup_fails):
         return lock.locked(), list(closed)
 
     assert asyncio.run(go()) == (False, [True])
+
+
+class FailsAfterWriting(ScriptedModel):
+    """Assigns the item, comments, and then hits a rate limit."""
+
+    def _generate(self, messages, *args, **kwargs):
+        if sum(m.type == "tool" for m in messages) == 3:
+            raise RuntimeError("rate limit reached")
+        return super()._generate(messages, *args, **kwargs)
+
+
+def test_failure_after_a_write_leaves_the_item_untouched_and_retryable(settings):
+    steps = [
+        ("reassign_item", {"item_id": NEW, "assignee_user_id": p.PRIYA}),
+        ("add_followers", {"item_id": NEW, "user_ids": [p.DANIEL]}),
+        ("post_comment", {"item_id": NEW, "body": "Half done", "mention_user_ids": [p.PRIYA]}),
+    ]
+    script = [AIMessage("", tool_calls=[call(n, a, i)]) for i, (n, a) in enumerate(steps)]
+    model = FailsAfterWriting(messages=iter(script))
+    tracker = MockTrackerClient(settings.tracker_db)
+    with TestClient(
+        create_app(settings, lambda mode: build_agent(settings, model=model))
+    ) as client:
+        client.post("/api/feedback", json=FEEDBACK)
+        before = tracker.get_feedback_item(NEW), tracker.get_history(NEW)
+        other = tracker.get_feedback_item("FB-24803")
+        events = sse_events(client.get(RUN).text)
+        assert [kind for kind, _ in events] == ["tool", "tool", "tool", "error"]
+        assert (tracker.get_feedback_item(NEW), tracker.get_history(NEW)) == before
+        assert before[0]["status"] == "New"
+        assert tracker.get_feedback_item("FB-24803") == other
+
+
+def test_lost_connection_undoes_a_half_finished_run(settings):
+    """The generator is closed after a write, before the agent has replied."""
+    tracker = MockTrackerClient(settings.tracker_db)
+
+    class Agent:
+        async def astream(self, *args, **kwargs):
+            tracker.reassign("FB-24803", p.KENJI, "USR-1000")
+            tool = {"name": "reassign_item", "args": {}, "id": "1", "type": "tool_call"}
+            yield {"model": {"messages": [AIMessage("", tool_calls=[tool])]}}
+            await asyncio.sleep(10)
+
+    async def go():
+        async with aclosing(run_events(LazyAgent(Agent), "FB-24803", "triage", settings, {})) as ev:
+            assert "reassign_item" in await anext(ev)
+            assert tracker.get_feedback_item("FB-24803")["assignee"]["id"] == p.KENJI
+
+    build_all(settings)
+    asyncio.run(go())
+    assert tracker.get_feedback_item("FB-24803")["assignee"]["id"] == p.HANNAH

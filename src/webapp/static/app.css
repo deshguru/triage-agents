@@ -95,3 +95,4 @@ td .status, dd .status { padding: 0.1rem 0.55rem; border-radius: 999px; backgrou
 .status.status-new { background: #fdf0d5; }
 .status.status-closed { background: var(--line); }
 .note p { margin: 0.4rem 0; }
+aside button { margin: 0 0 0.5rem; }

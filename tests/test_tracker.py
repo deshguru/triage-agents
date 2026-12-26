@@ -185,3 +185,11 @@ def test_get_history_names_people(client):
     ]
     assert all(h["changed_at"] for h in history)
     assert client.get_history("FB-999") == []
+
+
+def test_closed_item_cannot_be_changed(client):
+    client.close("FB-100", "No action needed", AGENT)
+    with pytest.raises(TrackerError, match="closed"):
+        client.post_comment("FB-100", AGENT, "x", [])
+    with pytest.raises(TrackerError, match="closed"):
+        client.add_followers("FB-100", [M], AGENT)

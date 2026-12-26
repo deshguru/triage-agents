@@ -20,6 +20,11 @@ function link(href, text) {
   runBox.append(a);
 }
 
+function itemLink(itemId) {
+  const itemPage = `/queue/${itemId}`;
+  link(itemPage, location.pathname === itemPage ? "Refresh this page" : `Open ${itemId}`);
+}
+
 async function check(response) {
   if (response.ok) return response;
   const body = await response.json().catch(() => ({}));
@@ -33,8 +38,7 @@ function show(kind, data, itemId) {
     line(data.text, "reply");
     if (data.trace_url) link(data.trace_url, "Open the trace");
   }
-  const itemPage = `/queue/${itemId}`;
-  if (kind !== "tool" && location.pathname !== itemPage) link(itemPage, `Open ${itemId}`);
+  if (kind !== "tool") itemLink(itemId);
 }
 
 async function run(itemId, mode) {
@@ -57,6 +61,10 @@ async function run(itemId, mode) {
       }
     }
     if (!finished) throw new Error("the connection was lost");
+  } catch (e) {
+    // The feedback is saved, so point to the item: its page has a button to try again.
+    line(`The run didn't finish: ${e.message}`, "error");
+    itemLink(itemId);
   } finally {
     status.textContent = itemId;
   }
@@ -76,10 +84,10 @@ async function guarded(button, action) {
   }
 }
 
-const recheck = document.getElementById("recheck");
-if (recheck) {
-  recheck.addEventListener("click", () => {
-    guarded(recheck, () => run(recheck.dataset.itemId, "analysis"));
+for (const [id, mode] of [["triage", "triage"], ["recheck", "analysis"]]) {
+  const button = document.getElementById(id);
+  button?.addEventListener("click", () => {
+    guarded(button, () => run(button.dataset.itemId, mode));
   });
 }
 

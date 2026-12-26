@@ -5,8 +5,10 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
 step "Delete $SERVICE"
-if gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
-  >/dev/null 2>&1; then
+# A failed lookup stops the script here, rather than passing for "not deployed".
+found="$(gcloud run services list --project "$PROJECT_ID" --region "$REGION" \
+  --filter "metadata.name=$SERVICE" --format 'value(metadata.name)')"
+if [ -n "$found" ]; then
   gcloud run services delete "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --quiet
 else
   echo "It isn't deployed."

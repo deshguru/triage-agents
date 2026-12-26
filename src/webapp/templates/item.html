@@ -48,7 +48,10 @@
         <dd>{{ item.followers | map(attribute="display_name") | join(", ") or "Nobody" }}</dd>
         {% if trace_url %}<dt>Last run</dt><dd><a href="{{ trace_url }}">Open the trace</a></dd>{% endif %}
       </dl>
-      <button id="recheck" type="button" data-item-id="{{ item.id }}">Re-check owner (analysis only)</button>
+      {% if item.status == "New" and not item.assignee %}
+      <button id="triage" type="button" data-item-id="{{ item.id }}">Triage this item</button>
+      {% endif %}
+      <button id="recheck" type="button" class="secondary" data-item-id="{{ item.id }}">Re-check owner (analysis only)</button>
     </section>
     <section id="run" class="card run" aria-live="polite" hidden></section>
   </aside>

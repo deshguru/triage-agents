@@ -11,8 +11,9 @@ import json
 import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing, asynccontextmanager
+from functools import partial
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -32,13 +33,16 @@ from docs_triage.trigger import create_feedback_item
 from docs_triage.urlmap import DOCS_HOST
 from webapp.limits import RunLimiter
 
+Mode = Literal["triage", "analysis"]
+
 HERE = Path(__file__).parent
 SCENARIOS_DIR = REPO_ROOT / "scenarios"
 
-# html=False shows any HTML in the source as text. Reader comments go through here too.
+# html=False shows any HTML in the source as text.
 markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
-# Notes are written line by line, so a single line break counts.
-note_markdown = MarkdownIt("commonmark", {"html": False, "breaks": True})
+# Notes are written line by line, so a single line break counts. They can quote readers, so images
+# are off: loading one would tell its host who opened the page.
+note_markdown = MarkdownIt("commonmark", {"html": False, "breaks": True}).disable("image")
 
 
 def render_note(body: str) -> str:
@@ -66,6 +70,30 @@ class LazyAgent:
         async with aclosing(self._agent.astream(*args, **kwargs)) as updates:
             async for update in updates:
                 yield update
+
+
+async def run_events(
+    agent, item_id: str, mode: Mode, settings: Settings, trace_urls: dict[str, str]
+) -> AsyncIterator[str]:
+    """One run as server-sent events. A run that doesn't finish leaves the item as it was: a
+    half-triaged item would look done, and the agent would refuse to touch it again."""
+    tracker = MockTrackerClient(settings.tracker_db)
+    before = tracker.checkpoint(item_id)
+    finished = False
+    try:
+        async with aclosing(stream_run(agent, item_id, mode, settings)) as run:
+            async for event in run:
+                if event.kind == "error":
+                    tracker.restore(before)  # before the browser hears about it
+                    finished = True
+                elif event.kind == "reply":
+                    finished = True
+                    if event.data["trace_url"]:
+                        trace_urls[item_id] = event.data["trace_url"]
+                yield f"event: {event.kind}\ndata: {json.dumps(event.data)}\n\n"
+    finally:
+        if not finished:
+            tracker.restore(before)
 
 
 class LockedStream(StreamingResponse):
@@ -118,8 +146,13 @@ def _presets(page_url: str) -> list[dict]:
     return presets
 
 
-def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = None) -> FastAPI:
-    """The app for ``settings``. ``agent_factory`` defaults to the real agent on those settings."""
+def create_app(settings: Settings, agent_factory: Callable[[Mode], Any] | None = None) -> FastAPI:
+    """The app for ``settings``. ``agent_factory`` builds the agent for a mode, by default the real
+    one. The analysis agent gets no write tools: "changes nothing" shouldn't rest on the prompt."""
+    if agent_factory is None:
+
+        def agent_factory(mode: Mode):
+            return build_agent(settings, read_only=mode == "analysis")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -133,7 +166,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
 
     tracker = MockTrackerClient(settings.tracker_db)
     docs_site = MockDocsSiteClient(settings.data_dir / "docs_site")
-    agent = LazyAgent(agent_factory or (lambda: build_agent(settings)))
+    agents = {mode: LazyAgent(partial(agent_factory, mode)) for mode in get_args(Mode)}
     limiter = RunLimiter(settings.max_runs_per_hour)
     run_lock = asyncio.Lock()
     trace_urls: dict[str, str] = {}  # item id -> trace of its last run
@@ -209,7 +242,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
         return {"item_id": create_feedback_item(settings, feedback.model_dump())}
 
     @app.get("/api/items/{item_id}/run")
-    async def run_agent(item_id: str, mode: Literal["triage", "analysis"] = "triage"):
+    async def run_agent(item_id: str, mode: Mode = "triage"):
         item = find_item(item_id)
         if item is None:
             raise HTTPException(404, f"no such item: {item_id}")
@@ -218,14 +251,8 @@ def create_app(settings: Settings, agent_factory: Callable[[], Any] | None = Non
             raise HTTPException(429, f"run limit reached ({limiter.max_per_hour} per hour)")
         await run_lock.acquire()  # free, so this doesn't wait
 
-        async def events() -> AsyncIterator[str]:
-            async with aclosing(stream_run(agent, item["id"], mode, settings)) as run:
-                async for event in run:
-                    if event.data.get("trace_url"):
-                        trace_urls[item["id"]] = event.data["trace_url"]
-                    yield f"event: {event.kind}\ndata: {json.dumps(event.data)}\n\n"
-
-        return LockedStream(events(), run_lock)
+        events = run_events(agents[mode], item["id"], mode, settings, trace_urls)
+        return LockedStream(events, run_lock)
 
     @app.post("/api/reset")
     async def reset() -> dict:

@@ -14,6 +14,7 @@ from docs_triage.clients.tracker import MockTrackerClient
 from docs_triage.config import REPO_ROOT
 from docs_triage.seed import people as p
 from docs_triage.seed.build import build_all
+from docs_triage.tools import READ_TOOL_NAMES, WRITE_TOOL_NAMES
 from docs_triage.trigger import create_feedback_item, load_scenario, trigger_message
 from fakes import ScriptedModel, call, scripted
 
@@ -89,3 +90,17 @@ def test_langgraph_json_points_at_the_graph(monkeypatch):
     from docs_triage.graph import docs_triage
 
     assert hasattr(docs_triage, "invoke")
+
+
+def test_read_only_agent_has_no_write_tools(settings):
+    bound = []
+
+    class RecordingModel(ScriptedModel):
+        def bind_tools(self, tools, **kwargs):
+            bound.append({t.name for t in tools})
+            return self
+
+    for read_only in (False, True):
+        model = RecordingModel(messages=iter([AIMessage("done")]))
+        ask(build_agent(settings, model=model, read_only=read_only), "hi")
+    assert bound == [READ_TOOL_NAMES | WRITE_TOOL_NAMES, READ_TOOL_NAMES]

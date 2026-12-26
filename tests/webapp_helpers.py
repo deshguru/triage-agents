@@ -30,5 +30,8 @@ class BlockingAgent:
 
 
 class ReplyAgent:
+    def __init__(self, mode=None):
+        self.mode = mode
+
     async def astream(self, inputs, config=None, *, stream_mode=None):
         yield {"model": {"messages": [AIMessage("done")]}}
