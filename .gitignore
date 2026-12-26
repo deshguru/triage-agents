@@ -7,3 +7,4 @@ __pycache__/
 .ruff_cache/
 .langgraph_api/
 deploy/.env.deploy
+gha-creds-*.json

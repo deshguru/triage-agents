@@ -13,3 +13,4 @@ tests/
 evals/
 docs/
 deploy/.env.deploy
+gha-creds-*.json
