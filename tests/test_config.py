@@ -38,6 +38,13 @@ def test_directory_overrides(tmp_path):
 
 
 def test_empty_strings_fall_back_to_defaults():
-    names = ["MODEL", "AGENT_USER_ID", "TRIAGE_DATA_DIR", "TRIAGE_DB_DIR", "MAX_RUNS_PER_HOUR",
-             "APP_ENV", "GIT_COMMIT"]
+    names = [
+        "MODEL",
+        "AGENT_USER_ID",
+        "TRIAGE_DATA_DIR",
+        "TRIAGE_DB_DIR",
+        "MAX_RUNS_PER_HOUR",
+        "APP_ENV",
+        "GIT_COMMIT",
+    ]
     assert load_settings(dict.fromkeys(names, "")) == load_settings({})

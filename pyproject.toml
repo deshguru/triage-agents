@@ -32,6 +32,10 @@ addopts = "-m 'not e2e'"
 
 [tool.ruff]
 line-length = 100
+src = ["src", "tests", "."]
+
+[tool.ruff.lint]
+extend-select = ["I"]  # import order
 
 [dependency-groups]
 dev = [
