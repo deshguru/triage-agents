@@ -1,0 +1,18 @@
+{
+  "name": "find_user",
+  "inputs": {
+    "email": "ingrid.novak@acme.example"
+  },
+  "outputs": {
+    "output": {
+      "additional_kwargs": {},
+      "content": "{\"id\":\"USR-1001\",\"display_name\":\"Ingrid Novak\",\"email\":\"ingrid.novak@acme.example\",\"role\":\"writer\",\"product\":\"workflows\",\"manager_id\":\"USR-1104\",\"active\":true,\"internal\":true}",
+      "id": "lc_00000000-0000-4000-8000-000000000001",
+      "name": "find_user",
+      "response_metadata": {},
+      "status": "success",
+      "tool_call_id": "toolu_example",
+      "type": "tool"
+    }
+  }
+}

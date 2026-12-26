@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "docs_triage": "./src/docs_triage/graph.py:docs_triage"
+  },
+  "env": ".env"
+}
