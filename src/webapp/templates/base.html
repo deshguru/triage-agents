@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Acme Docs{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/run.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Acme <span>Docs</span></a>
+    <nav>
+      <a href="/">Documentation</a>
+      <a href="/queue">Triage queue</a>
+    </nav>
+  </header>
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+  <footer>Acme is a fictional company. All people and feedback are made up.</footer>
+</body>
+</html>

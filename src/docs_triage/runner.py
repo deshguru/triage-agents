@@ -12,6 +12,7 @@ import logging
 import os
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
@@ -63,12 +64,14 @@ async def stream_run(
     reply = ""
     try:
         try:
-            async for update in agent.astream(inputs, config=config, stream_mode="updates"):
-                for msg in _ai_messages(update):
-                    for call in msg.tool_calls:
-                        yield RunEvent("tool", {"name": call["name"]})
-                    if not msg.tool_calls:
-                        reply = msg.text.strip()
+            updates = agent.astream(inputs, config=config, stream_mode="updates")
+            async with aclosing(updates):  # stops the agent if the caller stops listening
+                async for update in updates:
+                    for msg in _ai_messages(update):
+                        for call in msg.tool_calls:
+                            yield RunEvent("tool", {"name": call["name"]})
+                        if not msg.tool_calls:
+                            reply = msg.text.strip()
             if not reply:
                 raise RuntimeError("the run ended without a reply from the agent")
         except Exception as e:  # noqa: BLE001 - whatever went wrong, the reader of the stream is told

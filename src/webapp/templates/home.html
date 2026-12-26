@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Acme documentation</h1>
+<p class="lead">Pick a page and leave feedback on it. The triage agent takes it from there.</p>
+<div class="cards">
+  {% for product in products %}
+  <section class="card">
+    <h2>{{ product.name }}</h2>
+    <ul>
+      {% for page in product.pages %}
+      <li><a href="/docs/{{ page.path }}">{{ page.title }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

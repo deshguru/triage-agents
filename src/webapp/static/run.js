@@ -1,0 +1,103 @@
+// Submits the feedback widget and shows an agent run as it happens.
+//
+// The stream is read with fetch and not with EventSource: EventSource hides the server's message
+// when a run is refused, and it reconnects on its own, which would start a second run.
+
+const runBox = document.getElementById("run");
+
+function line(text, className) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  if (className) p.className = className;
+  runBox.append(p);
+  return p;
+}
+
+function link(href, text) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.textContent = text;
+  runBox.append(a);
+}
+
+async function check(response) {
+  if (response.ok) return response;
+  const body = await response.json().catch(() => ({}));
+  throw new Error(typeof body.detail === "string" ? body.detail : `error ${response.status}`);
+}
+
+function show(kind, data, itemId) {
+  if (kind === "tool") line(data.name, "tool");
+  if (kind === "error") line(`The run failed: ${data.message}`, "error");
+  if (kind === "reply") {
+    line(data.text, "reply");
+    if (data.trace_url) link(data.trace_url, "Open the trace");
+  }
+  if (kind !== "tool") link(`/queue/${itemId}`, `Open ${itemId}`);
+}
+
+async function run(itemId, mode) {
+  const status = line(`${itemId}: the agent is working…`, "status");
+  let finished = false;
+  try {
+    const response = await check(await fetch(`/api/items/${itemId}/run?mode=${mode}`));
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop();
+      for (const block of blocks) {
+        const [, kind, data] = block.match(/^event: (.*)\ndata: (.*)$/);
+        finished = kind !== "tool";
+        show(kind, JSON.parse(data), itemId);
+      }
+    }
+    if (!finished) throw new Error("the connection was lost");
+  } finally {
+    status.textContent = itemId;
+  }
+}
+
+// Runs an action with its button disabled, and shows any failure in the run box.
+async function guarded(button, action) {
+  runBox.replaceChildren();
+  runBox.hidden = false;
+  button.disabled = true;
+  try {
+    await action();
+  } catch (e) {
+    line(`Sorry, that didn't work: ${e.message}`, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const form = document.getElementById("feedback");
+if (form) {
+  for (const preset of form.querySelectorAll(".preset")) {
+    preset.addEventListener("click", () => {
+      form.rating.value = preset.dataset.rating;
+      form.comment.value = preset.dataset.comment;
+      form.submitter_email.value = preset.dataset.email;
+    });
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    guarded(form.querySelector("[type=submit]"), async () => {
+      const response = await check(await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page_url: form.dataset.pageUrl,
+          rating: form.rating.value,
+          comment: form.comment.value,
+          submitter_email: form.submitter_email.value,
+        }),
+      }));
+      await run((await response.json()).item_id, "triage");
+    });
+  });
+}

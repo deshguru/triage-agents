@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Acme Docs{% endblock %}
+{% block main %}
+<div class="with-side">
+  <article class="prose">{{ content | safe }}</article>
+  <aside>
+    <form id="feedback" class="card" data-page-url="{{ page_url }}">
+      <h2>Was this page helpful?</h2>
+      <fieldset class="rating">
+        <label><input type="radio" name="rating" value="up" required> 👍 Yes</label>
+        <label><input type="radio" name="rating" value="down"> 👎 No</label>
+      </fieldset>
+      <label>Comment
+        <textarea name="comment" rows="6" maxlength="5000"></textarea>
+      </label>
+      <label>Email
+        <input type="email" name="submitter_email" maxlength="254" required>
+      </label>
+      <button type="submit">Send feedback</button>
+      {% if presets %}
+      <div class="presets">
+        <p>Demo scenarios for this page:</p>
+        {% for preset in presets %}
+        <button type="button" class="preset secondary" data-rating="{{ preset.rating }}"
+                data-comment="{{ preset.comment }}" data-email="{{ preset.submitter_email }}">
+          {{ preset.label }}
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </form>
+    <section id="run" class="card run" aria-live="polite" hidden></section>
+  </aside>
+</div>
+{% endblock %}
