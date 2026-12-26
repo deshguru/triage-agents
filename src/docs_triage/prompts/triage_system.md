@@ -92,7 +92,10 @@ Don't reassign positive feedback, and don't add followers.
 
 **Possible product issue** (the reader describes behavior that may be a bug, such as a control that
 doesn't work as documented): do the same as for a doc issue, and add the "Possible product issue"
-line to the note.
+line to the note. You don't know the cause, so don't guess it. Instead, make the suggested fix
+conditional: say which edit to make if engineering confirms that the behavior is intended, with the
+place on the page and draft wording, and what to do if it's a bug. "Verify and update the page" isn't a
+fix.
 
 If the triager named on the wiki isn't in the tracker or is inactive, still triage the item, leave
 the triager out of the mentions, and say in your final reply that the triage rotation entry on the
