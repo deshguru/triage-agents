@@ -3,10 +3,15 @@
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Fill in whatever the environment doesn't already set from deploy/.env.deploy.
+# Fill in whatever the environment doesn't already set from deploy/.env.deploy: NAME=value lines, with
+# optional quotes around the value. The file is only read, never run.
 if [ -f "$ROOT/deploy/.env.deploy" ]; then
-  while IFS='=' read -r name value; do
-    case "$name" in '' | \#*) continue ;; esac
+  while IFS= read -r line || [ -n "$line" ]; do # the last line may lack a line break
+    line="${line%$'\r'}"
+    case "$line" in \#*) continue ;; *=*) ;; *) continue ;; esac
+    name="${line%%=*}"
+    value="${line#*=}"
+    case "$value" in \"*\" | \'*\') value="${value:1:${#value}-2}" ;; esac
     [ -n "${!name:-}" ] || export "$name=$value"
   done <"$ROOT/deploy/.env.deploy"
 fi
