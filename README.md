@@ -128,3 +128,7 @@ feedback; Canny and Productboard for feature requests. This template is differen
 - [Evals](docs/evals.md)
 - [Deployment guide](docs/deploy-guide.md)
 - [Roadmap](docs/roadmap.md)
+
+## License
+
+[MIT](LICENSE)

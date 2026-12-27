@@ -3,6 +3,7 @@ name = "triage-agents"
 version = "0.1.0"
 description = "AI agents that triage work items in a product engineering organization"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = [
     "fastapi>=0.168.5",
     "httpx>=0.29.0",
