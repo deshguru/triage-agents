@@ -67,7 +67,7 @@ def test_streams_tool_names_then_reply(settings, item_id):
     assert events == [
         RunEvent("tool", {"name": "get_feedback_item"}),
         RunEvent("tool", {"name": "reassign_item"}),
-        RunEvent("reply", {"text": "Assigned to Priya Raman.", "trace_url": None}),
+        RunEvent("reply", {"text": "Assigned to Priya Raman."}),
     ]
 
 
@@ -162,12 +162,14 @@ def test_trace_url_when_tracing(settings, monkeypatch):
     monkeypatch.setattr(runner, "get_tracer_project", lambda: "my-project")
     monkeypatch.setattr(runner, "Client", FakeClient)
     monkeypatch.setattr(runner, "TRACE_RETRY_SECONDS", 0)
-    (reply,) = collect(agent, "FB-1", settings)
-    assert reply.data["trace_url"] == "https://eu.smith.example/o/1/projects/p/2/r/3?start_time=4"
+    assert collect(agent, "FB-1", settings) == [
+        RunEvent("reply", {"text": "done"}),  # first: the reader doesn't wait for LangSmith
+        RunEvent("trace", {"url": "https://eu.smith.example/o/1/projects/p/2/r/3?start_time=4"}),
+    ]
     assert seen == [(str(agent.config["run_id"]), "P-1", ["APP_PATH"])] * 2
 
 
-def test_trace_url_is_none_when_langsmith_fails(settings, monkeypatch):
+def test_no_trace_event_when_langsmith_fails(settings, monkeypatch):
     class BrokenClient:
         def __init__(self):
             raise RuntimeError("no API key")
@@ -175,5 +177,17 @@ def test_trace_url_is_none_when_langsmith_fails(settings, monkeypatch):
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     monkeypatch.setattr(runner, "Client", BrokenClient)
     monkeypatch.setattr(runner, "TRACE_RETRY_SECONDS", 0)
-    (reply,) = collect(RecordingAgent(), "FB-1", settings)
-    assert reply.data == {"text": "done", "trace_url": None}
+    assert collect(RecordingAgent(), "FB-1", settings) == [RunEvent("reply", {"text": "done"})]
+
+
+def test_slow_langsmith_does_not_hold_up_the_next_run(settings, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+
+    async def slow(run_id):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(runner, "_trace_url", slow)
+    monkeypatch.setattr(runner, "TRACE_TIMEOUT_SECONDS", 0.2)
+    assert [e.kind for e in collect(RecordingAgent(), "FB-1", settings)] == ["reply"]
+    (line,) = log_lines(caplog)
+    assert line["outcome"] == "ok" and line["duration_s"] < 0.1  # the agent's time only

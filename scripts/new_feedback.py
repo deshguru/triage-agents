@@ -5,13 +5,14 @@
   uv run python scripts/new_feedback.py --existing FB-24809   # run the agent on an existing item
 
 Needs the web app: uv run uvicorn webapp.main:app --port 8080
-It can't use the deployed app, because it can't get past the Google sign-in.
+For the deployed app, pass --url and set IAP_TOKEN (see docs/deploy-guide.md).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Iterator
 
@@ -29,6 +30,8 @@ def _check(response: httpx.Response) -> None:
     if response.is_success:
         return
     response.read()
+    if response.status_code in (302, 401, 403):  # the web app itself never answers with these
+        sys.exit("This app needs a sign-in. Set IAP_TOKEN: see docs/deploy-guide.md.")
     try:
         detail = response.json()["detail"]
     except (ValueError, KeyError, TypeError):
@@ -46,19 +49,29 @@ def _events(response: httpx.Response) -> Iterator[tuple[str, dict]]:
 
 
 def run(client: httpx.Client, item_id: str) -> None:
-    with client.stream("GET", f"/api/items/{item_id}/run") as response:
+    with client.stream("POST", f"/api/items/{item_id}/run") as response:
         _check(response)
+        replied = False
         for kind, data in _events(response):
             if kind == "tool":
                 print(f"  → {data['name']}", flush=True)
             elif kind == "error":
                 sys.exit(f"The run failed: {data['message']}")
             elif kind == "reply":
-                print(f"\n{data['text']}")
-                if data["trace_url"]:
-                    print(f"\nTrace: {data['trace_url']}")
-                return
-    sys.exit("The connection ended before the agent replied.")
+                print(f"\n{data['text']}", flush=True)
+                replied = True
+            elif kind == "trace":
+                print(f"\nTrace: {data['url']}")
+    if not replied:
+        sys.exit("The connection ended before the agent replied.")
+
+
+def make_client(url: str, token: str | None) -> httpx.Client:
+    if token and not url.startswith("https://"):
+        sys.exit("IAP_TOKEN is set, but it can only be sent to an https:// address.")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    # A run can take a minute or more between events.
+    return httpx.Client(base_url=url, headers=headers, timeout=httpx.Timeout(10, read=300))
 
 
 def main(argv: list[str] | None = None, client: httpx.Client | None = None) -> None:
@@ -72,8 +85,7 @@ def main(argv: list[str] | None = None, client: httpx.Client | None = None) -> N
     if bool(args.scenario) == bool(args.existing):
         parser.error("give either a scenario or --existing FB-ID")
 
-    # A run can take a minute or more between events.
-    client = client or httpx.Client(base_url=args.url, timeout=httpx.Timeout(10, read=300))
+    client = client or make_client(args.url, os.environ.get("IAP_TOKEN"))
     try:
         if args.existing:
             try:

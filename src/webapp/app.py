@@ -88,8 +88,8 @@ async def run_events(
                     finished = True
                 elif event.kind == "reply":
                     finished = True
-                    if event.data["trace_url"]:
-                        trace_urls[item_id] = event.data["trace_url"]
+                elif event.kind == "trace":
+                    trace_urls[item_id] = event.data["url"]
                 yield f"event: {event.kind}\ndata: {json.dumps(event.data)}\n\n"
     finally:
         if not finished:
@@ -241,7 +241,7 @@ def create_app(settings: Settings, agent_factory: Callable[[Mode], Any] | None =
             raise HTTPException(400, f"no such page: {feedback.page_url}")
         return {"item_id": create_feedback_item(settings, feedback.model_dump())}
 
-    @app.get("/api/items/{item_id}/run")
+    @app.post("/api/items/{item_id}/run")
     async def run_agent(item_id: str, mode: Mode = "triage"):
         item = find_item(item_id)
         if item is None:

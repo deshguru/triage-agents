@@ -1,7 +1,6 @@
 .git
 .github
 .env
-.superpowers/
 .claude/
 .venv/
 **/__pycache__/

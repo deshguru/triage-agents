@@ -29,7 +29,7 @@ count in memory, so the count starts again whenever the app restarts.
 ./deploy/setup.sh
 ```
 
-It's safe to run again. It creates:
+It's safe to run again, and doing so applies a changed repository, user or budget amount. It creates:
 
 | What | Why |
 |---|---|
@@ -100,6 +100,33 @@ To check a run:
 
 `/healthz` answers inside the container, but Google's front end returns `404` for that path on the
 public URL.
+
+### From the command line
+
+The app accepts only signed-in callers, so a script needs a token. Create a service account that may
+open the app, and let yourself act as it. Start `bash` first, because the settings script needs it:
+
+```bash
+bash
+source deploy/common.sh
+CALLER=triage-caller@$PROJECT_ID.iam.gserviceaccount.com
+gcloud iam service-accounts create triage-caller --project "$PROJECT_ID"
+gcloud iam service-accounts add-iam-policy-binding "$CALLER" --project "$PROJECT_ID" \
+  --member "$ALLOWED_MEMBER" --role roles/iam.serviceAccountTokenCreator
+gcloud iap web add-iam-policy-binding --project "$PROJECT_ID" --region "$REGION" \
+  --resource-type cloud-run --service docs-triage \
+  --member "serviceAccount:$CALLER" --role roles/iap.httpsResourceAccessor --condition None
+```
+
+In the same shell, get a token, which is valid for an hour, and pass it to the script:
+
+```bash
+export IAP_TOKEN="$(gcloud auth print-identity-token --include-email \
+  --impersonate-service-account "$CALLER" --audiences "$IAP_CLIENT_ID")"
+uv run python scripts/new_feedback.py 1 --url https://<your app>
+```
+
+This gives a second account access to the app. If you don't need it, leave it out.
 
 ## 6. Destroy
 

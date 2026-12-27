@@ -89,7 +89,7 @@ def test_analysis_only_changes_nothing(settings):
         )
     ) as client:
         before = tracker.get_feedback_item("FB-24796"), tracker.get_history("FB-24796")
-        response = client.get("/api/items/FB-24796/run?mode=analysis")
+        response = client.post("/api/items/FB-24796/run?mode=analysis")
         assert sse_events(response.text)[-1][1]["text"] == "Hannah Brooks should own it."
         after = tracker.get_feedback_item("FB-24796"), tracker.get_history("FB-24796")
     assert before == after and before[0]["assignee"]["id"] == p.MARCUS
@@ -101,7 +101,7 @@ def test_item_page_links_to_the_last_trace(client, monkeypatch):
 
     monkeypatch.setattr(runner, "_trace_url", trace_url)
     assert "smith.example" not in client.get("/queue/FB-24803").text
-    client.get("/api/items/FB-24803/run?mode=analysis")
+    client.post("/api/items/FB-24803/run?mode=analysis")
     assert 'href="https://smith.example/run/1"' in client.get("/queue/FB-24803").text
     client.post("/api/reset")
     assert "smith.example" not in client.get("/queue/FB-24803").text
@@ -112,7 +112,7 @@ def test_reset_restores_the_seeded_backlog(client, settings):
     assert client.post("/api/reset").status_code == 200
     items = MockTrackerClient(settings.tracker_db).list_items()
     assert len(items) == 18 and "FB-24817" not in {i["id"] for i in items}
-    assert client.get("/api/items/FB-24803/run").status_code == 200  # the lock is free
+    assert client.post("/api/items/FB-24803/run").status_code == 200  # the lock is free
 
 
 def test_reset_is_refused_during_a_run(settings):
@@ -122,7 +122,7 @@ def test_reset_is_refused_during_a_run(settings):
         ThreadPoolExecutor(1) as pool,
     ):
         client.post("/api/feedback", json=FEEDBACK)
-        run = pool.submit(client.get, "/api/items/FB-24817/run")
+        run = pool.submit(client.post, "/api/items/FB-24817/run")
         assert agent.started.wait(5)
         response = client.post("/api/reset")
         agent.release.set()

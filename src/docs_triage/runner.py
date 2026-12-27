@@ -1,12 +1,14 @@
 """Run the agent on one item and stream what it does.
 
-A run never raises: the caller gets ``tool`` events, then exactly one ``reply`` or ``error``. Each run
-carries metadata for its LangSmith trace and writes one JSON log line.
+A run never raises: the caller gets ``tool`` events, then exactly one ``reply`` or ``error``. After a
+reply, a ``trace`` event with the LangSmith link may follow. Each run carries metadata for its trace and
+writes one JSON log line.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -31,14 +33,15 @@ RECURSION_LIMIT = 80
 # A trace takes a moment to show up in LangSmith after the run.
 TRACE_ATTEMPTS = 4
 TRACE_RETRY_SECONDS = 1.0
+TRACE_TIMEOUT_SECONDS = 10.0  # the next run has to wait for this one to end
 
 log = logging.getLogger(__name__)
 
 
 @dataclass
 class RunEvent:
-    kind: Literal["tool", "reply", "error"]
-    data: dict  # tool: {"name"}; reply: {"text", "trace_url"}; error: {"message"}
+    kind: Literal["tool", "reply", "error", "trace"]
+    data: dict  # tool: {"name"}; reply: {"text"}; error: {"message"}; trace: {"url"}
 
 
 async def stream_run(
@@ -61,7 +64,7 @@ async def stream_run(
     message = analysis_message(item_id) if mode == "analysis" else trigger_message(item_id)
     inputs = {"messages": [{"role": "user", "content": message}]}
 
-    started = time.monotonic()
+    started, ended = time.monotonic(), None
     outcome, error = "cancelled", None  # stays this way if the caller stops listening
     reply = ""
     try:
@@ -80,11 +83,15 @@ async def stream_run(
             outcome, error = "error", type(e).__name__
             yield RunEvent("error", {"message": str(e) or error})
         else:
-            outcome = "ok"
-            trace_url = await _trace_url(run_id)
-            yield RunEvent("reply", {"text": reply, "trace_url": trace_url})
+            outcome, ended = "ok", time.monotonic()
+            yield RunEvent("reply", {"text": reply})
+            url = None
+            with contextlib.suppress(TimeoutError):
+                url = await asyncio.wait_for(_trace_url(run_id), TRACE_TIMEOUT_SECONDS)
+            if url:
+                yield RunEvent("trace", {"url": url})
     finally:
-        _log_run(item_id, mode, outcome, error, time.monotonic() - started, run_id)
+        _log_run(item_id, mode, outcome, error, (ended or time.monotonic()) - started, run_id)
 
 
 def _ai_messages(update: dict) -> list[AIMessage]:

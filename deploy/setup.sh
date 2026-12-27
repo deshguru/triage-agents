@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup of the Google Cloud project. Safe to run again: it skips what already exists.
+# One-time setup of the Google Cloud project. Safe to run again: it creates what's
+# missing, and applies a changed repository, user or budget amount.
 set -euo pipefail
 # shellcheck source=deploy/common.sh
 source "$(dirname "$0")/common.sh"
@@ -50,13 +51,16 @@ gcloud iam workload-identity-pools describe "$WIF_POOL" \
   gcloud iam workload-identity-pools create "$WIF_POOL" --project "$PROJECT_ID" --location global
 CONDITION="assertion.repository == '$GITHUB_REPO' && assertion.ref == 'refs/heads/main'"
 CONDITION="$CONDITION && assertion.actor == '$GITHUB_USER'"
-gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" --project "$PROJECT_ID" \
-  --location global --workload-identity-pool "$WIF_POOL" >/dev/null 2>&1 ||
-  gcloud iam workload-identity-pools providers create-oidc "$WIF_PROVIDER" \
-    --project "$PROJECT_ID" --location global --workload-identity-pool "$WIF_POOL" \
-    --issuer-uri https://token.actions.githubusercontent.com \
-    --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository" \
-    --attribute-condition "$CONDITION"
+provider_command=create-oidc
+if gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" --project "$PROJECT_ID" \
+  --location global --workload-identity-pool "$WIF_POOL" >/dev/null 2>&1; then
+  provider_command=update-oidc # the repository or the user may have changed
+fi
+gcloud iam workload-identity-pools providers "$provider_command" "$WIF_PROVIDER" \
+  --project "$PROJECT_ID" --location global --workload-identity-pool "$WIF_POOL" \
+  --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition "$CONDITION"
 POOL_PATH="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$WIF_POOL"
 retry gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" --project "$PROJECT_ID" \
   --role roles/iam.workloadIdentityUser \
@@ -64,9 +68,14 @@ retry gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" --projec
 
 step "Budget alert (it warns, it doesn't stop spending)"
 BUDGET_NAME="triage-agents ($PROJECT_ID)"
-existing="$(gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" \
-  --billing-project "$PROJECT_ID" --format 'value(displayName)')"
-if ! grep -qxF "$BUDGET_NAME" <<<"$existing"; then
+budgets="$(gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" \
+  --billing-project "$PROJECT_ID" --format 'value(name,displayName)')" # separated by a tab
+budget="$(awk -F '\t' -v name="$BUDGET_NAME" '$2 == name { print $1; exit }' <<<"$budgets")"
+if [ -n "$budget" ]; then
+  gcloud billing budgets update "$budget" --billing-project "$PROJECT_ID" \
+    --budget-amount "${BUDGET_AMOUNT:-10}" >/dev/null
+  echo "Set to ${BUDGET_AMOUNT:-10}."
+else
   gcloud billing budgets create --billing-account "$BILLING_ACCOUNT" \
     --billing-project "$PROJECT_ID" --display-name "$BUDGET_NAME" \
     --budget-amount "${BUDGET_AMOUNT:-10}" --filter-projects "projects/$PROJECT_ID" \
