@@ -4,7 +4,8 @@ From a Google Cloud project to a running URL that only you can open, and back to
 
 ## What you need
 
-- A Google Cloud project with billing turned on. You must be its owner.
+- A Google Cloud project with billing turned on. You must be its owner, and be allowed to create
+  budgets on its billing account (Billing Account Administrator, or Costs Manager).
 - The [gcloud CLI](https://cloud.google.com/sdk/docs/install) and Docker.
 - API keys: OpenAI or Anthropic for the agent, and LangSmith for traces.
 
@@ -19,7 +20,8 @@ If your LangSmith workspace is in the EU, set `LANGSMITH_ENDPOINT` in that file 
 
 Do this first. In your model provider's console, create a separate project or workspace for this app,
 give it a monthly spend limit, and create a key that only this app uses. If anything goes wrong, that
-limit is what stops the spending. The app also refuses more than 30 runs per hour.
+limit is what stops the spending. The app also refuses more than 30 runs per hour, but it keeps that
+count in memory, so the count starts again whenever the app restarts.
 
 ## 2. Set up the project (once)
 

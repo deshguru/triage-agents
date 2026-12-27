@@ -5,6 +5,7 @@
   uv run python scripts/new_feedback.py --existing FB-24809   # run the agent on an existing item
 
 Needs the web app: uv run uvicorn webapp.main:app --port 8080
+It can't use the deployed app, because it can't get past the Google sign-in.
 """
 
 from __future__ import annotations
