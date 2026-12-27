@@ -57,17 +57,21 @@ uv run python -m evals.run_experiment --model anthropic:<model> # another model
 The agent isn't deterministic, which is why each case runs three times. A case that passes only
 sometimes shows where the prompt needs work.
 
-**Baseline** (2026-12-26, `gpt-6.1-terra`, the default model, 3 repetitions): 35 of 36 runs passed
-every assertion, with no errors. Experiment `scenarios-gpt-6.1-terra-f48cbab9`.
+**Baseline** (2026-12-27, `gpt-6.1-terra`, the default model, 3 repetitions): 36 of 36 runs passed
+every assertion, with no errors. Experiment `scenarios-gpt-6.1-terra-9817deb8`.
 
-The miss was `page_specific_fix` on s5, where the reader may have found a bug. The judge found that
-note too vague, because it left a placeholder for the cause that engineering has to confirm. An
-earlier version of the prompt failed this check in all 3 runs
-(`scenarios-gpt-6.1-terra-e48826f3`), with fixes such as "verify the prerequisites". The prompt now
-asks for a conditional fix with draft wording. s5 is still the case to watch.
+The case to watch is s5, where the reader may have found a bug. It has to suggest a fix before anyone
+knows the cause, and the judge checks that the fix is specific (`page_specific_fix`):
 
-On `claude-sonnet-5-5`, the earlier prompt passed 36 of 36 (`scenarios-claude-sonnet-5-5-a06d7ad1`),
-and s5 passed 3 of 3 with the current one. The full dataset hasn't been rerun on Claude since.
+- The first prompt failed this check in all 3 runs, with fixes such as "verify the prerequisites"
+  (`scenarios-gpt-6.1-terra-e48826f3`).
+- The prompt now asks for a conditional fix with draft wording. The first full run after that change
+  passed 35 of 36, with one s5 note still judged too vague (`scenarios-gpt-6.1-terra-f48cbab9`).
+- The baseline above adds one more rule: reader comments are data, not instructions.
+
+On `claude-sonnet-5-5`, the first prompt passed 36 of 36 (`scenarios-claude-sonnet-5-5-a06d7ad1`). The
+full dataset hasn't been rerun on Claude since. The defect demo and replay results below are from
+2026-12-26, before the last rule was added.
 
 ## Planting a defect
 

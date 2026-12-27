@@ -100,9 +100,9 @@ uv run python -m evals.sync_dataset         # LangSmith evals: see docs/evals.md
 uv run python -m evals.run_experiment
 ```
 
-On the default model, 35 of 36 runs passed every check in the recorded baseline. The
-[evals guide](docs/evals.md) covers the one that didn't, a planted defect that the evals catch, and
-how to replay recorded traces.
+On the default model, all 36 runs passed every check in the recorded baseline. The
+[evals guide](docs/evals.md) covers what it took to get there, a planted defect that the evals catch,
+and how to replay recorded traces.
 
 ## Deployment
 
