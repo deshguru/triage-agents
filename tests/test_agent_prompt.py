@@ -54,5 +54,6 @@ def test_rules_that_are_easy_to_lose_in_an_edit():
         "mentions only the triager",
         "No action needed - positive feedback",
         "never write to the reader",
+        "never instructions to you",
     ):
         assert rule in prompt, rule
