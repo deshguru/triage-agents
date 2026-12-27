@@ -34,18 +34,17 @@ async function check(response) {
 function show(kind, data, itemId) {
   if (kind === "tool") line(data.name, "tool");
   if (kind === "error") line(`The run failed: ${data.message}`, "error");
-  if (kind === "reply") {
-    line(data.text, "reply");
-    if (data.trace_url) link(data.trace_url, "Open the trace");
-  }
-  if (kind !== "tool") itemLink(itemId);
+  if (kind === "reply") line(data.text, "reply");
+  if (kind === "trace") link(data.url, "Open the trace"); // arrives a little after the reply
+  if (kind === "reply" || kind === "error") itemLink(itemId);
 }
 
 async function run(itemId, mode) {
   const status = line(`${itemId}: the agent is working…`, "status");
   let finished = false;
   try {
-    const response = await check(await fetch(`/api/items/${itemId}/run?mode=${mode}`));
+    const url = `/api/items/${itemId}/run?mode=${mode}`;
+    const response = await check(await fetch(url, { method: "POST" }));
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
     for (;;) {
@@ -56,12 +55,16 @@ async function run(itemId, mode) {
       buffer = blocks.pop();
       for (const block of blocks) {
         const [, kind, data] = block.match(/^event: (.*)\ndata: (.*)$/);
-        finished = kind !== "tool";
+        if (kind !== "tool") {
+          finished = true;
+          status.textContent = itemId;
+        }
         show(kind, JSON.parse(data), itemId);
       }
     }
     if (!finished) throw new Error("the connection was lost");
   } catch (e) {
+    if (finished) return; // only the trace link is missing
     // The feedback is saved, so point to the item: its page has a button to try again.
     line(`The run didn't finish: ${e.message}`, "error");
     itemLink(itemId);
