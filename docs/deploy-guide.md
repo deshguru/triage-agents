@@ -115,17 +115,24 @@ to bring it back.
 The **Deploy** and **Destroy** workflows run the same scripts. You start them by hand from the Actions
 tab, on `main`.
 
-1. Add the repository variables that `setup.sh` prints. If you use it, add `LANGSMITH_ENDPOINT` too:
+1. Add the repository secrets and variables that `setup.sh` prints. If you use it, add the variable
+   `LANGSMITH_ENDPOINT` too. The project details aren't passwords, but in a public repository anyone
+   can read the workflow logs, and GitHub hides secrets there:
 
    ```bash
-   gh variable set GCP_PROJECT_ID --body <value>
+   gh secret set GCP_PROJECT_ID --body <value>
+   gh variable set GCP_REGION --body <value>
    ```
 
-2. Add the account that may sign in as a secret:
+2. Add the account that may sign in, also as a secret:
 
    ```bash
    gh secret set IAP_ALLOWED_MEMBER --body user:you@example.com
    ```
+
+3. Under **Settings** > **Environments**, open or create `production`, and add yourself as a
+   **required reviewer**. Both workflows then wait for your approval. On GitHub's free plan, this works
+   only in public repositories.
 
 No Google Cloud key is stored in GitHub. For each run, GitHub issues a short-lived token, and Google
 accepts it only if the repository, the branch and the person who started the run all match.

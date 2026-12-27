@@ -96,11 +96,14 @@ $(for secret in $SECRETS; do
   echo "  read -rs KEY && printf %s \"\$KEY\" | gcloud secrets versions add $secret --project $PROJECT_ID --data-file=-"
 done)
 
-For GitHub Actions, set these repository variables:
+For GitHub Actions, set these repository secrets (GitHub hides secrets in its logs):
 
   GCP_PROJECT_ID    $PROJECT_ID
-  GCP_REGION        $REGION
   GCP_WIF_PROVIDER  $POOL_PATH/providers/$WIF_PROVIDER
   GCP_DEPLOYER_SA   $DEPLOYER_SA
+
+and these repository variables:
+
+  GCP_REGION        $REGION
   MODEL             ${MODEL:-openai:gpt-6.1-terra}
 DONE
